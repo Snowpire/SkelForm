@@ -803,7 +803,12 @@ pub fn simple_event(
                     continue;
                 }
 
-                let bind_bone = temp_bones.iter().find(|b| b.id == bind.bone_id).unwrap();
+                let bind_bone =
+                    if let Some(bind_bone) = temp_bones.iter().find(|b| b.id == bind.bone_id) {
+                        bind_bone
+                    } else {
+                        continue;
+                    };
                 let verts = &mut bone_mut.vertices;
                 let vert = verts.iter_mut().find(|v| v.id == vert_id).unwrap();
 

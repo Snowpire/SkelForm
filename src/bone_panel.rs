@@ -798,18 +798,22 @@ pub fn mesh_deformation(
 
     ui.horizontal(|ui| {
         let bone_id = binds[selections.bind as usize].bone_id;
+        let bind_bone_idx = armature.bones.iter().position(|bone| bone.id == bone_id);
         let mut bone_name = shared_ui.loc("none").to_string();
-        if let Some(bone) = armature.bones.iter().find(|bone| bone.id == bone_id) {
-            bone_name = bone.name.clone();
+        if let Some(idx) = bind_bone_idx {
+            bone_name = armature.bones[idx].name.clone();
         }
 
         // bind bone label
         ui.label(shared_ui.loc("bone_panel.mesh_deformation.bone_label"));
         let hand = egui::CursorIcon::PointingHand;
-        let bone_name = ui.selectable_label(false, bone_name).on_hover_cursor(hand);
+        let bone_name = if bind_bone_idx.is_some() {
+            ui.selectable_label(false, bone_name).on_hover_cursor(hand)
+        } else {
+            ui.label(bone_name)
+        };
         if bone_name.clicked() {
-            let bones = &armature.bones;
-            let idx = bones.iter().position(|b| b.id == bone_id).unwrap();
+            let idx = bind_bone_idx.unwrap();
             events.select_bone(idx, false);
         };
 
