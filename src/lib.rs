@@ -870,8 +870,13 @@ impl BackendRenderer {
         let mut physics_active = false;
         if shared.edit_mode.is_moving || shared.edit_mode.is_scaling || shared.edit_mode.is_rotating
         {
-            let bone = shared.armature.sel_bone(&shared.selections).unwrap();
-            physics_active = shared.armature.has_physics(bone.id);
+            if let Some(bone) = shared.armature.sel_bone(&shared.selections) {
+                physics_active = shared.armature.has_physics(bone.id);
+            } else {
+                shared.edit_mode.is_moving = false;
+                shared.edit_mode.is_scaling = false;
+                shared.edit_mode.is_rotating = false;
+            }
         }
         if !physics_active {
             renderer::runtime_construction(
