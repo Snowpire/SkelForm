@@ -62,29 +62,41 @@ pub fn render(
     // animate next and previous frame armatures for onions
     let mut next_arm = Armature::default();
     let mut prev_arm = Armature::default();
+    let mut render_onions = false;
     if selections.anim_frame != -1 && edit_mode.onion_layers {
         let keyframes = &armature.sel_anim(selections).unwrap().keyframes;
 
-        // set up previous onion
-        prev_arm.bones = armature.bones.clone();
-        prev_arm.animations = armature.animations.clone();
-        let mut prev_sel = selections.clone();
-        let idx = keyframes.iter().position(|kf| kf.frame > sel.anim_frame);
-        prev_sel.anim_frame = keyframes[idx.unwrap_or_else(|| 1) - 1].frame;
-        utils::animate_bones(&mut prev_arm, &prev_sel, edit_mode);
-        prev_arm.bones = prev_arm.animated_bones.clone();
-        construction(&mut prev_arm.bones, &prev_arm.animated_bones);
+        if let Some(first_keyframe) = keyframes.first() {
+            // set up previous onion
+            prev_arm.bones = armature.bones.clone();
+            prev_arm.animations = armature.animations.clone();
+            let mut prev_sel = selections.clone();
+            let prev_frame = keyframes
+                .iter()
+                .rev()
+                .find(|kf| kf.frame <= sel.anim_frame)
+                .unwrap_or(first_keyframe)
+                .frame;
+            prev_sel.anim_frame = prev_frame;
+            utils::animate_bones(&mut prev_arm, &prev_sel, edit_mode);
+            prev_arm.bones = prev_arm.animated_bones.clone();
+            construction(&mut prev_arm.bones, &prev_arm.animated_bones);
 
-        // set up next onion
-        next_arm.bones = armature.bones.clone();
-        next_arm.animations = armature.animations.clone();
-        let mut next_sel = prev_sel.clone();
-        if let Some(next_kf) = keyframes.iter().find(|kf| kf.frame > selections.anim_frame) {
-            next_sel.anim_frame = next_kf.frame;
+            // set up next onion
+            next_arm.bones = armature.bones.clone();
+            next_arm.animations = armature.animations.clone();
+            let mut next_sel = selections.clone();
+            if let Some(next_kf) = keyframes.iter().find(|kf| kf.frame > selections.anim_frame) {
+                next_sel.anim_frame = next_kf.frame;
+            } else {
+                next_sel.anim_frame = prev_frame;
+            }
+            utils::animate_bones(&mut next_arm, &next_sel, edit_mode);
+            next_arm.bones = next_arm.animated_bones.clone();
+            construction(&mut next_arm.bones, &next_arm.animated_bones);
+
+            render_onions = true;
         }
-        utils::animate_bones(&mut next_arm, &next_sel, edit_mode);
-        next_arm.bones = next_arm.animated_bones.clone();
-        construction(&mut next_arm.bones, &next_arm.animated_bones);
     }
 
     // get all children of selected bone(s)
@@ -147,7 +159,7 @@ pub fn render(
         }
 
         // setup onion world verts
-        if selections.anim_frame != -1 && edit_mode.onion_layers {
+        if render_onions {
             macro_rules! prep_arm {
                 ($armature:expr, $color:expr) => {
                     for v in 0..$armature.bones[b].vertices.len() {
@@ -273,13 +285,13 @@ pub fn render(
     temp_arm.bones.sort_by(|a, b| a.zindex.cmp(&b.zindex));
 
     // sort onions by zindex as well
-    if selections.anim_frame != -1 && edit_mode.onion_layers {
+    if render_onions {
         prev_arm.bones.sort_by(|a, b| a.zindex.cmp(&b.zindex));
         next_arm.bones.sort_by(|a, b| a.zindex.cmp(&b.zindex));
     }
 
     // render onion layers
-    if renderer.render_textures && selections.anim_frame != -1 && edit_mode.onion_layers {
+    if renderer.render_textures && render_onions {
         #[rustfmt::skip]
         draw_armature(&prev_arm, armature, edit_mode.showing_mesh, &sel, queue, render_pass, &renderer.prev_onion_buffer);
         #[rustfmt::skip]
